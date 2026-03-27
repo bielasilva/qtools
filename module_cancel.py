@@ -5,40 +5,59 @@
 # Description: A better way to cancel jobs using qdel, with support for job name patterns and user-specific cancellations.
 
 import subprocess
-from module_jobs import parse_qstat
+from module_jobs import filter_jobs, parse_qstat, status_decoder
+
 
 def main(args):
+    if not any((args.job_id, args.grep, args.status)):
+        print("Refusing to cancel jobs without a selector. Use --job-id, --grep, or --status to narrow the target set.")
+        return
+
     jobs = parse_qstat()
-    
-    status = {"Q": "Queued", "R": "Running", "H": "Held", "W": "Waiting", "E": "Exiting", "B": "Begun"}
-    search_status = args.status.upper() if args.status else None
-    jobs = [job for job in jobs if job["status"] == search_status] if search_status else jobs
-    
-    search_string = args.grep.lower() if args.grep else None
-    jobs = [job for job in jobs if search_string in job["job_name"].lower()] if search_string else jobs
-    
+    jobs = filter_jobs(jobs, status=args.status, grep=args.grep, job_id=args.job_id)
+
     if not jobs:
         print("No jobs found matching the specified criteria.")
         return
-    else:
-        print(f"Found {len(jobs)} job(s) matching the criteria. Status filter: {status.get(search_status, 'Any')}, Name filter: '{search_string if search_string else 'Any'}'.")
+
+    status_name = status_decoder(args.status)[1] if args.status else 'Any'
+    name_filter = args.grep if args.grep else 'Any'
+    job_id_filter = args.job_id if args.job_id else 'Any'
+
+    print(
+        f"Found {len(jobs)} job(s) matching the criteria. "
+        f"Job ID filter: '{job_id_filter}', Status filter: {status_name}, Name filter: '{name_filter}'."
+    )
+
+    for job in jobs:
+        job_id = job["job_id"]
+        job_name = job["job_name"]
+        status = job["status"]
+        queue = job["queue"]
+        print(f"- {job_id} | {job_name} | {status} | {queue}")
+
+    if args.dry_run:
         for job in jobs:
-            job_id = job["job_id"]
-            job_name = job["job_name"]
-            
-            if args.dry_run:
-                print(f"Would cancel job {job_id} ({job_name}).")
-            elif args.force:
-                cancel_job(job_id)
-            else:
-                confirm = input(f"Are you sure you want to cancel job {job_id} ({job_name})? (y/n/c): ")
-                if confirm.lower() == 'y':
-                    cancel_job(job_id)
-                elif confirm.lower() == 'c':
-                    print(f"Quitting cancellation process. No more jobs will be cancelled.")
-                    break
-                else:
-                    print(f"Skipping cancellation of job {job_id} ({job_name}).")
+            print(f"Would cancel job {job['job_id']} ({job['job_name']}).")
+        return
+
+    if args.force:
+        for job in jobs:
+            cancel_job(job["job_id"])
+        return
+
+    for job in jobs:
+        job_id = job["job_id"]
+        job_name = job["job_name"]
+        confirm = input(f"Are you sure you want to cancel job {job_id} ({job_name})? (y/n/c): ")
+        if confirm.lower() == 'y':
+            cancel_job(job_id)
+        elif confirm.lower() == 'c':
+            print("Quitting cancellation process. No more jobs will be cancelled.")
+            break
+        else:
+            print(f"Skipping cancellation of job {job_id} ({job_name}).")
+
 
 def cancel_job(job_id):
     try:
