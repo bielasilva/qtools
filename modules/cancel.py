@@ -6,9 +6,7 @@
 
 import subprocess
 import utils
-from module_jobs import parse_qstat, status_decoder
-
-import utils
+from modules.jobs import parse_qstat
 
 
 def main(args):
@@ -23,7 +21,7 @@ def main(args):
         print("No jobs found matching the specified criteria.")
         return
 
-    status_name = status_decoder(args.status)[1] if args.status else 'Any'
+    status_name = utils.status_decoder(args.status)[1] if args.status else 'Any'
     name_filter = args.grep if args.grep else 'Any'
     job_id_filter = args.job_id if args.job_id else 'Any'
 
@@ -34,14 +32,14 @@ def main(args):
 
     for job in jobs:
         job_id = job["job_id"]
-        job_name = job["job_name"]
+        job_name = job["name"]
         status = job["status"]
         queue = job["queue"]
         print(f"- {job_id} | {job_name} | {status} | {queue}")
 
     if args.dry_run:
         for job in jobs:
-            print(f"Would cancel job {job['job_id']} ({job['job_name']}).")
+            print(f"Would cancel job {job['job_id']} ({job['name']}).")
         return
 
     if args.force:
@@ -51,7 +49,7 @@ def main(args):
 
     for job in jobs:
         job_id = job["job_id"]
-        job_name = job["job_name"]
+        job_name = job["name"]
         confirm = input(f"Are you sure you want to cancel job {job_id} ({job_name})? (y/n/c): ")
         if confirm.lower() == 'y':
             cancel_job(job_id)

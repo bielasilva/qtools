@@ -105,7 +105,7 @@ def display_jobs(jobs, minimal=False, sort_field="job_id", parseable=False):
     creation_width = 20 if not minimal else 0
     node_width = 10 if not minimal else 0
     message_width = 10 if not minimal else 0
-    max_name_length = max(len(job["job_name"]) for job in jobs)
+    max_name_length = max(len(job["name"]) for job in jobs)
 
     total_fixed_width = jobid_width + queue_width + state_width + creation_width + run_time_width + message_width + alloctime_width + cpu_width + ram_width + node_width + 10
 
@@ -133,14 +133,14 @@ def display_jobs(jobs, minimal=False, sort_field="job_id", parseable=False):
 
         if parseable:
             for job in jobs:
-                display_line = f"{job['job_id']}\t{job['job_name']}\t{job['status']}\t{job['queue']}\t" \
+                display_line = f"{job['job_id']}\t{job['name']}\t{job['status']}\t{job['queue']}\t" \
                     f"{job['walltime']}\t{job['allocated_time']}\t{job['allocated_cpus']}\t" \
                     f"{job['allocated_ram']}\t{job['create_time']}\t{job['message']}\t{job['allocated_node']}"
                 lines_to_print.append(display_line)
             print("\n".join(lines_to_print))
         else:
             for job in jobs:
-                display_line = f"{job['job_id']:<{jobid_width}} {job['job_name'][:name_width]:<{name_width}} " \
+                display_line = f"{job['job_id']:<{jobid_width}} {job['name'][:name_width]:<{name_width}} " \
                                f"{job['status']:^{state_width}} {job['queue']:^{queue_width}} " \
                                f"{job['walltime']:>{run_time_width}} {job['allocated_time']:>{alloctime_width}} " \
                                f"{job['allocated_cpus']:^{cpu_width}} {job['allocated_ram']:^{ram_width}} "
@@ -194,24 +194,6 @@ def format_duration(duration):
         return int(duration[:-1]), "hours"
     else:
         raise ValueError("Invalid duration format. Use 's' for seconds, 'm' for minutes, or 'h' for hours (e.g., 10s, 5m, 2h). Note: If no suffix is provided, it will be treated as seconds.")
-
-
-def status_decoder(status_code):
-    if status_code in ("Q", "q", "queued", "Queued", "QUEUED"):
-        return "Q", "Queued"
-    elif status_code in ("R", "r", "running", "Running", "RUNNING"):
-        return "R", "Running"
-    elif status_code in ("H", "h", "held", "Held", "HELD"):
-        return "H", "Held"
-    elif status_code in ("W", "w", "waiting", "Waiting", "WAITING"):
-        return "W", "Waiting"
-    elif status_code in ("E", "e", "exiting", "Exiting", "EXITING"):
-        return "E", "Exiting"
-    elif status_code in ("B", "b", "begun", "Begun", "BEGUN"):
-        return "B", "Begun"
-    else:
-        raise ValueError("An error occurred: invalid value provided.")
-
 
 def queued_job_message(comment):
     if not comment:

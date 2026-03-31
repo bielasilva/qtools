@@ -89,3 +89,19 @@ def eff_color(efficiency):
             return f"{Colors.RED(efficiency)}"
     except ValueError:
         return f"{Colors.CYAN(ValueError)}"
+
+def status_decoder(status_code):
+    if status_code in ("Q", "q", "queued", "Queued", "QUEUED"):
+        return "Q", "Queued"
+    elif status_code in ("R", "r", "running", "Running", "RUNNING"):
+        return "R", "Running"
+    elif status_code in ("H", "h", "held", "Held", "HELD"):
+        return "H", "Held"
+    elif status_code in ("W", "w", "waiting", "Waiting", "WAITING"):
+        return "W", "Waiting"
+    elif status_code in ("E", "e", "exiting", "Exiting", "EXITING"):
+        return "E", "Exiting"
+    elif status_code in ("B", "b", "begun", "Begun", "BEGUN"):
+        return "B", "Begun"
+    else:
+        raise ValueError("An error occurred: invalid value provided.")
