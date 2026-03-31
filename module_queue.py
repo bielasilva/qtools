@@ -61,15 +61,30 @@ def display_queues(queues, minimal=False, sort_field="queue_name"):
     try:
         window_width    = int(subprocess.getoutput('tput cols'))
         queue_width     = 15
-        ncpus_width     = 10
+        ncpus_width     = 5
         mem_width       = 10
-        walltime_width  = 15
+        walltime_width  = 12
         state_width     = 8
         
-        display_header = f"{'Queue Name':<{queue_width}} {'CPUs':<{ncpus_width}} {'Mem':<{mem_width}} {'Walltime':<{walltime_width}}" \
-                         f"{'Transit':<{state_width}} {'Queued':<{state_width}} " \
-                         f"{'Held':<{state_width}} {'Waiting':<{state_width}} {'Running':<{state_width}} " \
-                         f"{'Exiting':<{state_width}} {'Begun':<{state_width}}"
+        total_width = queue_width + ncpus_width + mem_width + walltime_width + 7 * state_width
+        
+        if total_width > window_width:
+            state_width     = 3
+            total_width = queue_width + ncpus_width + mem_width + walltime_width + 7 * state_width
+            if total_width > window_width:
+                print("Window too small to display queue information properly. Please resize your terminal.")
+            else:
+                display_header = f"{'Queue Name':<{queue_width}} {'CPUs':<{ncpus_width}} " \
+                                f"{'Mem':<{mem_width}} {'Walltime':<{walltime_width}} " \
+                                f"{'T':<{state_width}} {'Q':<{state_width}} " \
+                                f"{'H':<{state_width}} {'W':<{state_width}} {'R':<{state_width}} " \
+                                f"{'E':<{state_width}} {'B':<{state_width}}"
+        else:
+            display_header = f"{'Queue Name':<{queue_width}} {'CPUs':<{ncpus_width}} {'Mem':<{mem_width}} {'Walltime':<{walltime_width}} " \
+                            f"{'Transit':<{state_width}} {'Queued':<{state_width}} " \
+                            f"{'Held':<{state_width}} {'Waiting':<{state_width}} {'Running':<{state_width}} " \
+                            f"{'Exiting':<{state_width}} {'Begun':<{state_width}}"
+                            
         
         print(display_header)
         

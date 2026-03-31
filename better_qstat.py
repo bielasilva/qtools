@@ -4,7 +4,7 @@
 # Description: A better qstat parser that can handle PBS Pro outputs, and provides a more user-friendly interface for monitoring job statuses.
 
 import argparse
-import module_jobs, module_queue, module_cancel, module_nodes
+import module_jobs, module_queue, module_cancel, module_nodes, module_efficiency
 
 def main():
     
@@ -16,6 +16,11 @@ def main():
     
     parser_nodes = subparsers.add_parser("nodes", help="Show node information")
     parser_nodes.set_defaults(func=module_nodes.main)
+    
+    parser_efficiency = subparsers.add_parser("efficiency", help="Show job efficiency information")
+    parser_efficiency.add_argument("-n", "--njobs", help="Show the last n jobs", type=int, default=10)
+    parser_efficiency.add_argument("-g", "--grep", help="Search for jobs containing a specific string", type=str, default=None)
+    parser_efficiency.set_defaults(func=module_efficiency.main)
 
     parser_jobs = subparsers.add_parser("jobs", help="Show job information")
     parser_jobs.set_defaults(func=module_jobs.main)
@@ -36,13 +41,7 @@ def main():
     parser_cancel.add_argument("-s", "--status", help="Search for jobs in a specific status (e.g., Q, R)", type=str, default=None)
     parser_cancel.add_argument("-n", "--dry-run", help="Show what would be cancelled without actually cancelling", action="store_true", default=False)
     parser_cancel.add_argument("-f", "--force", help="Force cancellation without confirmation", action="store_true", default=False)
-    
-    
 
-
-    
-    # parser_jobs = subparsers.add_parser("jobs", help="Show job information")
-    # parser.add_argument("-Q", "--queue", help="Show queue information", action="store_true", default=False)
     args = parser.parse_args()
     
     if hasattr(args, 'func'):

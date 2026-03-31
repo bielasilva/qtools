@@ -5,7 +5,10 @@
 # Description: A better way to cancel jobs using qdel, with support for job name patterns and user-specific cancellations.
 
 import subprocess
-from module_jobs import filter_jobs, parse_qstat, status_decoder
+import utils
+from module_jobs import parse_qstat, status_decoder
+
+import utils
 
 
 def main(args):
@@ -14,7 +17,7 @@ def main(args):
         return
 
     jobs = parse_qstat()
-    jobs = filter_jobs(jobs, status=args.status, grep=args.grep, job_id=args.job_id)
+    jobs = utils.filter_jobs(jobs, status=args.status, grep=args.grep, job_id=args.job_id)
 
     if not jobs:
         print("No jobs found matching the specified criteria.")

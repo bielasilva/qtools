@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 import time
 from os import system
 
+import utils
 
 def main(args):
     jobs = parse_qstat(args)
@@ -49,7 +50,7 @@ def parse_qstat(args=None):
 
         for jobId, jobInfo in result_json['Jobs'].items():
             job_id = jobId.split('.')[0]
-            job_name = jobInfo['Job_Name']
+            name = jobInfo['Job_Name']
             user = jobInfo['Job_Owner']
             status = jobInfo['job_state']
             queue = jobInfo['queue']
@@ -58,7 +59,7 @@ def parse_qstat(args=None):
             walltime = jobInfo.get('resources_used', {}).get('walltime', 'N/A')
             allocated_time = jobInfo.get('Resource_List', {}).get('walltime', 'N/A')
             allocated_cpus = jobInfo.get('Resource_List', {}).get('ncpus', 'N/A')
-            allocated_ram = kb_to_gb(jobInfo.get('Resource_List', {}).get('mem', 'N/A'))
+            allocated_ram = utils.kb_to_gb(jobInfo.get('Resource_List', {}).get('mem', 'N/A'))
             allocated_node = jobInfo.get('exec_vnode', {}).split(':')[0][1:] if 'exec_vnode' in jobInfo else 'N/A'
 
             if status == "Q":
@@ -70,7 +71,7 @@ def parse_qstat(args=None):
 
             jobs.append({
                 "job_id": job_id,
-                "job_name": job_name,
+                "name": name,
                 "user": user,
                 "status": status,
                 "queue": queue,
@@ -85,7 +86,7 @@ def parse_qstat(args=None):
 
         status = getattr(args, 'status', None) if args else None
         grep = getattr(args, 'grep', None) if args else None
-        jobs = filter_jobs(jobs, status=status, grep=grep)
+        jobs = utils.filter_jobs(jobs, status=status, grep=grep)
         return jobs
 
     except Exception as e:
@@ -167,21 +168,6 @@ def count_jobs(jobs):
 
     print(f"Total Jobs: {len(jobs)}")
 
-
-def kb_to_gb(kilobytes):
-    """
-    Converts a size from kilobytes (KB) to gigabytes (GB).
-    Uses the binary convention where 1 GB = 1024 MB and 1 MB = 1024 KB.
-    """
-    if kilobytes == 'N/A':
-        return 'N/A'
-
-    kilobytes = float(kilobytes.rstrip('kb'))
-    gigabytes = kilobytes / (1024 * 1024)
-
-    return f"{gigabytes:.0f}gb"
-
-
 def format_timer(timer):
     """
     Converts a timer string with suffixes (e.g., '10s', '5m', '2h') into seconds.
@@ -238,15 +224,3 @@ def queued_job_message(comment):
     return comment.strip()
 
 
-# Filter jobs based on status and grep string if provided
-def filter_jobs(jobs, status=None, grep=None, job_id=None):
-    status_code, status_name = status_decoder(status) if status else (None, None)
-    jobs = [job for job in jobs if job["status"] == status_code] if status_code else jobs
-
-    search_string = grep.lower() if grep else None
-    jobs = [job for job in jobs if search_string in job["job_name"].lower()] if search_string else jobs
-
-    normalized_job_id = job_id.split('.')[0] if job_id else None
-    jobs = [job for job in jobs if job["job_id"] == normalized_job_id] if normalized_job_id else jobs
-
-    return jobs

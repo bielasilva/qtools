@@ -1,6 +1,6 @@
-# better_qstat
+# qtools
 
-`better_qstat` is a small command-line helper for PBS Pro clusters. It wraps `qstat` and related PBS tools, parses their JSON output, and prints a more readable summary for jobs and queues.
+`qtools` is a small command-line helper for PBS Pro clusters. It wraps `qstat` and related PBS tools, parses their JSON output, and prints a more readable summary for jobs and queues. It also provides a convenient interface for targeted job cancellation and has plans for node inspection and job efficiency analysis.
 
 The main goal is to make day-to-day queue monitoring easier than scanning raw `qstat` output, especially when you want quick visibility into:
 
@@ -9,23 +9,28 @@ The main goal is to make day-to-day queue monitoring easier than scanning raw `q
 - runtime vs allocated walltime
 - requested CPUs and memory
 - why queued jobs are waiting
+- which node a job is running on
+- and more
 
 ## What the project currently does
 
-The repository provides a Python entrypoint, [better_qstat.py](/home/aubgxs001/repos/better_qstat/better_qstat.py), with these subcommands:
+The repository provides a Python entrypoint, [qtools.py](/home/aubgxs001/repos/qtools/qtools.py), with these subcommands:
 
 - `jobs`: implemented and is the main feature
 - `queue`: implemented
 - `nodes`: present but explicitly marked as under development
 - `cancel`: implemented for targeted job cancellation
+- `efficiency`: implemented for job efficiency analysis
+- `help`: shows usage information
 
 ## Requirements
 
 - Python 3
 - A PBS Pro environment with these commands available in `PATH`:
-  - `qstat`
-  - `qdel`
-  - `pbsnodes`
+    - `qstat`
+    - `qdel`
+    - `qselect`
+    - `pbsnodes`
 - PBS tools must support JSON output flags such as `qstat -F json`
 
 There are no third-party Python dependencies in this repository.
@@ -35,25 +40,25 @@ There are no third-party Python dependencies in this repository.
 From the repository root:
 
 ```bash
-python3 better_qstat.py --help
+qtools --help
 ```
 
-Show all jobs:
+Show all active jobs (Running, Queued or Held):
 
 ```bash
-python3 better_qstat.py jobs
+qtools jobs
 ```
 
 Show queue information:
 
 ```bash
-python3 better_qstat.py queue
+qtools queue
 ```
 
-Try the nodes command:
+Show node information (currently not implemented):
 
 ```bash
-python3 better_qstat.py nodes
+qtools nodes
 ```
 
 At the moment, `nodes` prints a message saying it is not yet implemented.
@@ -91,13 +96,13 @@ Queued jobs attempt to show a short message derived from the PBS job comment, su
 Show all jobs:
 
 ```bash
-python3 better_qstat.py jobs
+qtools jobs
 ```
 
 Show only queued jobs:
 
 ```bash
-python3 better_qstat.py jobs --status Q
+qtools jobs --status Q
 ```
 
 The status filter also accepts names like `queued`, `running`, `held`, `waiting`, `exiting`, and `begun`.
@@ -105,45 +110,45 @@ The status filter also accepts names like `queued`, `running`, `held`, `waiting`
 Count jobs by state instead of printing the table:
 
 ```bash
-python3 better_qstat.py jobs --count
+qtools jobs --count
 ```
 
 Search job names case-insensitively:
 
 ```bash
-python3 better_qstat.py jobs --grep train
+qtools jobs --grep train
 ```
 
 Show a smaller table:
 
 ```bash
-python3 better_qstat.py jobs --minimal
+qtools jobs --minimal
 ```
 
 Produce tab-separated parseable output:
 
 ```bash
-python3 better_qstat.py jobs --parse
+qtools jobs --parse
 ```
 
 Sort by another field:
 
 ```bash
-python3 better_qstat.py jobs --sort walltime
-python3 better_qstat.py jobs --sort job_name
-python3 better_qstat.py jobs --sort queue
+qtools jobs --sort walltime
+qtools jobs --sort job_name
+qtools jobs --sort queue
 ```
 
 Refresh continuously every 10 seconds:
 
 ```bash
-python3 better_qstat.py jobs --permanent
+qtools jobs --permanent
 ```
 
 Refresh every 30 seconds for 4 hours:
 
 ```bash
-python3 better_qstat.py jobs --permanent --timer 30s --duration 4h
+qtools jobs --permanent --timer 30s --duration 4h
 ```
 
 ### `jobs` options
@@ -179,7 +184,7 @@ and prints a queue summary including:
 Example:
 
 ```bash
-python3 better_qstat.py queue
+qtools queue
 ```
 
 ## `nodes` command
@@ -198,19 +203,20 @@ The `cancel` subcommand uses the same PBS job parsing as `jobs`, then cancels on
 
 Supported selectors:
 
-- `--job-id` for one exact PBS job ID
-- `--status` for PBS state filters like `Q`, `R`, or `queued`
-- `--grep` for a case-insensitive job-name match
+- `-j | --job-id` for one exact PBS job ID
+- `-s | --status` for PBS state filters like `Q`, `R`, or `queued`
+- `-g | --grep` for a case-insensitive job-name match
 
 For safety, the command refuses to run unless at least one of those selectors is provided.
+Additionally, unless you use `--force`, the command asks for confirmation before cancellation of each matching job.
 
 Examples:
 
 ```bash
-python3 better_qstat.py cancel --job-id 12345
-python3 better_qstat.py cancel --grep train --dry-run
-python3 better_qstat.py cancel --status queued
-python3 better_qstat.py cancel --status R --grep debug --force
+qtools cancel --job-id 12345
+qtools cancel --grep train --dry-run
+qtools cancel --status queued
+qtools cancel --status R --grep debug --force
 ```
 
 Behavior:
@@ -219,6 +225,59 @@ Behavior:
 - `--dry-run` shows what would be cancelled without calling `qdel`
 - without `--force`, each matching job asks for confirmation
 - with `--force`, all matching jobs are cancelled without prompting
+
+### `cancel` options
+
+```text
+-j, --job-id     Cancel a specific job by its PBS job ID
+-s, --status     Cancel jobs by status, for example Q or R
+-g, --grep       Cancel jobs with a case-insensitive name match
+-n, --dry-run    Show which jobs would be cancelled without actually cancelling
+-f, --force      Skip confirmation prompts and cancel all matches immediately
+```
+
+## `efficiency` command
+
+The `efficiency` subcommand calculates and displays the resource utilization efficiency of jobs.
+
+This command parses job data to compute efficiency metrics such as:
+
+- CPU efficiency:
+    $$\text{CPU efficiency} = \frac{\text{CPUs}\times\text{Runtime}}{\text{Actual CPU Time}}$$
+    The CPU efficiency is a metric on the parallel efficiency of the job.
+- Memory efficiency:
+    $$\text{RAM efficiency} = \frac{\text{Used Memory}}{\text{Requested Memory}}$$
+    The RAM efficiency is a metric on how well the job's memory request matches its actual usage.
+- Time efficiency:
+    $$\text{Time efficiency} = \frac{\text{Actual Runtime}}{\text{Requested Walltime}}$$
+    The time efficiency is a metric on how well the job's walltime request matches its actual runtime.
+
+The command prints a table of jobs with their efficiency metrics, sorted by time since finished, with the most recent jobs listed last.
+It also color-codes the efficiency values to highlight jobs with poor efficiency.
+
+Example:
+
+```bash
+qtools efficiency
+```
+
+Supported options:
+
+- `-n | --njobs` for showing only the most recent N finished jobs. Default is 10.
+- `-g | --grep` for a case-insensitive job-name match
+
+Example with selectors:
+
+```bash
+qtools efficiency --njobs 20 --grep train
+```
+
+### `efficiency` options
+
+```text
+-n, --njobs      Show only the most recent N finished jobs (default: 10)
+-g, --grep       Show jobs with a case-insensitive name match
+```
 
 ## Notes and limitations
 
@@ -230,8 +289,10 @@ Behavior:
 
 ## Project structure
 
-- [better_qstat.py](/home/aubgxs001/repos/better_qstat/better_qstat.py): CLI entrypoint
-- [module_jobs.py](/home/aubgxs001/repos/better_qstat/module_jobs.py): job parsing, filtering, display, and refresh loop
-- [module_queue.py](/home/aubgxs001/repos/better_qstat/module_queue.py): queue summary
-- [module_nodes.py](/home/aubgxs001/repos/better_qstat/module_nodes.py): unfinished node inspection
-- [module_cancel.py](/home/aubgxs001/repos/better_qstat/module_cancel.py): targeted job cancellation workflow
+- [qtools.py](/home/aubgxs001/repos/qtools/qtools.py): CLI entrypoint
+- [module_jobs.py](/home/aubgxs001/repos/qtools/module_jobs.py): job parsing, filtering, display, and refresh loop
+- [module_queue.py](/home/aubgxs001/repos/qtools/module_queue.py): queue summary
+- [module_nodes.py](/home/aubgxs001/repos/qtools/module_nodes.py): unfinished node inspection
+- [module_cancel.py](/home/aubgxs001/repos/qtools/module_cancel.py): targeted job cancellation workflow
+- [module_efficiency.py](/home/aubgxs001/repos/qtools/module_efficiency.py): job efficiency analysis and display
+- [utils.py](/home/aubgxs001/repos/qtools/utils.py): shared utilities for parsing, formatting, and terminal output
