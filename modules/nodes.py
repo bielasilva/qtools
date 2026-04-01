@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-# Module: module_queue.py
+# Module: modules/nodes.py
 # Author: Gabriel Silva
 # Description: A better qstat parser that can handle PBS Pro outputs, and provides a more user-friendly interface for monitoring job statuses.
 
@@ -13,7 +13,11 @@ def main(args):
     print("Nodes module is under development and not yet implemented.\n")
     exit(0)
     
-    parse_pbsnodes()
+    if args.help:
+        from modules import help
+        help.HelpMessage.queues()
+    else:
+        parse_pbsnodes()
     # display_queues(parse_pbsnodes())
 
 def parse_pbsnodes():

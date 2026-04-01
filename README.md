@@ -63,7 +63,15 @@ qtools nodes
 
 At the moment, `nodes` prints a message saying it is not yet implemented.
 
+All the modules also have one or more aliases, so you can also run:
+
+```bash
+qtools j
+```
+
 ## `jobs` command
+
+Aliases: `j`, `job`
 
 This is the most complete part of the project. It runs:
 
@@ -167,6 +175,8 @@ qtools jobs --permanent --timer 30s --duration 4h
 
 ## `queue` command
 
+Aliases: `q`, `queues`
+
 The `queue` subcommand runs:
 
 ```bash
@@ -189,6 +199,8 @@ qtools queue
 
 ## `nodes` command
 
+Aliases: `n`, `node`
+
 The repository contains early code for parsing:
 
 ```bash
@@ -198,6 +210,8 @@ pbsnodes -a -F json
 but the command currently exits immediately with an "under development" message. It should be treated as unfinished.
 
 ## `cancel` command
+
+Aliases: `c`
 
 The `cancel` subcommand uses the same PBS job parsing as `jobs`, then cancels only the jobs that match your selector.
 
@@ -237,6 +251,8 @@ Behavior:
 ```
 
 ## `efficiency` command
+
+Aliases: `eff`, `e`
 
 The `efficiency` subcommand calculates and displays the resource utilization efficiency of jobs.
 
@@ -290,9 +306,9 @@ qtools efficiency --njobs 20 --grep train
 ## Project structure
 
 - [qtools.py](/home/aubgxs001/repos/qtools/qtools.py): CLI entrypoint
-- [module_jobs.py](/home/aubgxs001/repos/qtools/module_jobs.py): job parsing, filtering, display, and refresh loop
-- [module_queue.py](/home/aubgxs001/repos/qtools/module_queue.py): queue summary
-- [module_nodes.py](/home/aubgxs001/repos/qtools/module_nodes.py): unfinished node inspection
-- [module_cancel.py](/home/aubgxs001/repos/qtools/module_cancel.py): targeted job cancellation workflow
-- [module_efficiency.py](/home/aubgxs001/repos/qtools/module_efficiency.py): job efficiency analysis and display
+- [module/jobs.py](/home/aubgxs001/repos/qtools/module_jobs.py): job parsing, filtering, display, and refresh loop
+- [module/queue.py](/home/aubgxs001/repos/qtools/module_queue.py): queue summary
+- [module/nodes.py](/home/aubgxs001/repos/qtools/module_nodes.py): unfinished node inspection
+- [module/cancel.py](/home/aubgxs001/repos/qtools/module_cancel.py): targeted job cancellation workflow
+- [module/efficiency.py](/home/aubgxs001/repos/qtools/module_efficiency.py): job efficiency analysis and display
 - [utils.py](/home/aubgxs001/repos/qtools/utils.py): shared utilities for parsing, formatting, and terminal output

@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-# Module: module_jobs.py
+# Module: modules/jobs.py
 # Author: Gabriel Silva
 # Description: A better qstat parser that can handle PBS Pro outputs, and provides a more user-friendly interface for monitoring job statuses.
 
@@ -13,27 +13,31 @@ from os import system
 import utils
 
 def main(args):
-    jobs = parse_qstat(args)
-
-    if args.count:
-        count_jobs(jobs)
+    if args.help:
+        from modules import help
+        help.HelpMessage.jobs()
     else:
-        if args.permanent:
-            timer, timer_unit = format_timer(args.timer)
-            duration, duration_unit = format_duration(args.duration)
-            max_time = datetime.now() + timedelta(**{duration_unit: duration})
-            try:
-                while datetime.now() < max_time:
-                    system("clear||cls")
-                    display_jobs(parse_qstat(args), args.minimal, args.sort, args.parse)
-                    print(f"Updating every {args.timer[:-1]} {timer_unit} ... Program will stop at {max_time.strftime('%H:%M %b %d')} or press Ctrl+C.")
-                    time.sleep(timer)
-                else:
-                    print(f"Reached maximum duration of {args.duration}. Stopping program.")
-            except KeyboardInterrupt:
-                print("\nKeyboard interrupt received. Stopping program.")
+        jobs = parse_qstat(args)
+
+        if args.count:
+            count_jobs(jobs)
         else:
-            display_jobs(jobs, args.minimal, args.sort, args.parse)
+            if args.permanent:
+                timer, timer_unit = format_timer(args.timer)
+                duration, duration_unit = format_duration(args.duration)
+                max_time = datetime.now() + timedelta(**{duration_unit: duration})
+                try:
+                    while datetime.now() < max_time:
+                        system("clear||cls")
+                        display_jobs(parse_qstat(args), args.minimal, args.sort, args.parse)
+                        print(f"Updating every {args.timer[:-1]} {timer_unit} ... Program will stop at {max_time.strftime('%H:%M %b %d')} or press Ctrl+C.")
+                        time.sleep(timer)
+                    else:
+                        print(f"Reached maximum duration of {args.duration}. Stopping program.")
+                except KeyboardInterrupt:
+                    print("\nKeyboard interrupt received. Stopping program.")
+            else:
+                display_jobs(jobs, args.minimal, args.sort, args.parse)
 
 
 def parse_qstat(args=None):

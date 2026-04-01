@@ -15,8 +15,12 @@ def filter_jobs(jobs, status=None, grep=None, job_id=None):
 
     normalized_job_id = job_id.split('.')[0] if job_id else None
     jobs = [job for job in jobs if job["job_id"] == normalized_job_id] if normalized_job_id else jobs
-
-    return jobs
+    
+    if not jobs:
+            print("No jobs found matching the specified criteria.")
+            exit(1)
+    else:
+        return jobs
 
 def kb_to_gb(kilobytes):
     """
@@ -47,15 +51,6 @@ def time_to_seconds(time_str):
     return total_seconds
 
 class Colors():
-    # BLACK  = "\033[0;30m"
-    # RED    = "\033[0;31m"
-    # GREEN  = "\033[0;32m"
-    # YELLOW = "\033[0;33m"
-    # BLUE   = "\033[0;34m"
-    # PURPLE = "\033[0;35m"
-    # CYAN   = "\033[0;36m"
-    # WHITE  = "\033[0;37m"
-    # RESET  = "\033[0m"
     
     def RED(text):
         return f"\033[0;31m{text}\033[0m"
@@ -105,3 +100,18 @@ def status_decoder(status_code):
         return "B", "Begun"
     else:
         raise ValueError("An error occurred: invalid value provided.")
+
+def exit_code_decoder(exit_code):
+    if exit_code == 0:
+        return "Completed"
+    elif exit_code == 1:
+        return "Failed"
+    elif exit_code in ("-24", "-25", "-28"):
+        return f"Err CPUs {exit_code}"
+    elif exit_code in ("-26", "-27"):
+        return f"Err Memory {exit_code}"
+    elif exit_code == "-29":
+        return f"Err Walltime {exit_code}"
+    else:
+        return f"Err code {exit_code}"
+

@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-# Module: module_efficiency.py
+# Module: module/efficiency.py
 # Author: Gabriel Silva
 # Description: A better qstat parser that can handle PBS Pro outputs, and provides a more user-friendly interface for monitoring job statuses.
 
@@ -11,7 +11,11 @@ from datetime import datetime
 import utils
 
 def main(args):
-    display_efficiency(parse_qstat(args))
+    if args.help:
+        from modules import help
+        help.HelpMessage.efficiency()
+    else:
+        display_efficiency(parse_qstat(args))
 
 def parse_qstat(args):
     try:
@@ -62,6 +66,7 @@ def parse_qstat(args):
             allocated_cpus = jobInfo.get('Resource_List', {}).get('ncpus', 'N/A')
             allocated_mem = jobInfo.get('Resource_List', {}).get('mem', 'N/A')
             allocated_node = jobInfo.get('exec_vnode', {}).split(':')[0][1:] if 'exec_vnode' in jobInfo else 'N/A'
+            exit_status = jobInfo.get('Exit_status', 'N/A')
             
             used_cput_seconds = utils.time_to_seconds(used_cput) if used_cput != 'N/A' else 'N/A'
             mem_efficiency = f"{(float(used_mem[:-2]) / float(allocated_mem[:-2]) * 100):.1f}%" if used_mem != 'N/A' and allocated_mem != 'N/A' else 'N/A'
@@ -80,7 +85,8 @@ def parse_qstat(args):
                 "time_efficiency": time_efficiency,
                 "allocated_time": allocated_time,
                 "allocated_cpus": allocated_cpus,
-                "allocated_mem": utils.kb_to_gb(allocated_mem)
+                "allocated_mem": utils.kb_to_gb(allocated_mem),
+                "exit_status": utils.exit_code_decoder(exit_status)
             })
 
         grep   = getattr(args, 'grep', None) if args else None
@@ -103,23 +109,24 @@ def display_efficiency(jobs):
         walltime_width    = 10
         ncpus_width       = 6
         name_width        = 15
+        exit_width        = 12
         max_name_length   = max(len(job["name"]) for job in jobs)
         
-        total_fixed_width = job_id_width + queue_width + efficiency_width2 * 3 + mem_width + walltime_width + ncpus_width + 10
+        total_fixed_width = job_id_width + queue_width + efficiency_width2 * 3 + mem_width + walltime_width + ncpus_width + exit_width + 10
         name_width = min(max_name_length + 2, window_width - total_fixed_width + 2)
         
         display_header_top = f"{'Job':<{job_id_width}} {'':<{name_width}} {'':<{queue_width}} " \
                             f"{'Alloc':<{mem_width}} {'Eff':<{efficiency_width1}} " \
                             f"{'Alloc':<{ncpus_width}} {'Eff':<{efficiency_width1}} " \
-                            f"{'Alloc':<{walltime_width}} {'Eff':<{efficiency_width1}}"
+                            f"{'Alloc':<{walltime_width}} {'Eff':<{efficiency_width1}} {'Exit':<{exit_width}}"
         display_header = f"{'ID':<{job_id_width}} {'Name':<{name_width}} {'Queue':<{queue_width}} " \
                             f"{'Mem':<{mem_width}} {'Mem':<{efficiency_width1}} " \
                             f"{'CPUs':<{ncpus_width}} {'CPU':<{efficiency_width1}} " \
-                            f"{'Time':<{walltime_width}} {'Time':<{efficiency_width1}}"
+                            f"{'Time':<{walltime_width}} {'Time':<{efficiency_width1}} {'Status':<{exit_width}}"
         display_separator = f"{'-'* job_id_width} {'-'*name_width} {'-'*queue_width} " \
                             f"{'-'* mem_width} {'-'*efficiency_width1} " \
                             f"{'-'* ncpus_width} {'-'*efficiency_width1} " \
-                            f"{'-'* walltime_width} {'-'*efficiency_width1}"
+                            f"{'-'* walltime_width} {'-'*efficiency_width1} {'-'*exit_width}"
         
         print(display_header_top)
         print(display_header)
@@ -129,7 +136,7 @@ def display_efficiency(jobs):
             display_line = f"{job['job_id']:<{job_id_width}} {job['name']:<{name_width}} {job['queue']:<{queue_width}} " \
                             f"{job['allocated_mem']:<{mem_width}} {utils.eff_color(job['mem_efficiency']):<{efficiency_width2}} " \
                             f"{job['allocated_cpus']:<{ncpus_width}} {utils.eff_color(job['cpu_efficiency']):<{efficiency_width2}} " \
-                            f"{job['allocated_time']:<{walltime_width}} {utils.eff_color(job['time_efficiency']):<{efficiency_width2}}"
+                            f"{job['allocated_time']:<{walltime_width}} {utils.eff_color(job['time_efficiency']):<{efficiency_width2}} {job['exit_status']:<{exit_width}}"
             print(display_line)
         
         mean_mem_efficiency = f"{(sum(float(job['mem_efficiency'].strip('%')) for job in jobs if job['mem_efficiency'] != 'N/A') / len(jobs)):.1f}%" \
@@ -138,6 +145,7 @@ def display_efficiency(jobs):
                                     if any(job['cpu_efficiency'] != 'N/A' for job in jobs) else 'N/A'
         mean_time_efficiency = f"{(sum(float(job['time_efficiency'].strip('%')) for job in jobs if job['time_efficiency'] != 'N/A') / len(jobs)):.1f}%" \
                                     if any(job['time_efficiency'] != 'N/A' for job in jobs) else 'N/A'
+        
         print(f"{'':<{job_id_width + name_width + queue_width + 2}} " \
                 f"{'Mean':<{mem_width}} {utils.eff_color(mean_mem_efficiency):<{efficiency_width2}} " \
                 f"{'':<{ncpus_width}} {utils.eff_color(mean_cpu_efficiency):<{efficiency_width2}} " \

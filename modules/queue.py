@@ -9,8 +9,11 @@ import subprocess
 from datetime import datetime
 
 def main(args):
-    
-    display_queues(parse_qstat())
+    if args.help:
+        from modules.help import HelpMessage
+        HelpMessage.queues()
+    else:
+        display_queues(parse_qstat())
 
 def parse_qstat():
     try:
