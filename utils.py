@@ -132,7 +132,7 @@ def exit_code_decoder(exit_code):
     else:
         return f"Err code {exit_code}"
 
-def parse_qstat(args=None):
+def parse_qstat(args):
     try:
         result = subprocess.run(['qstat', '-f', '-F', 'json', '-x'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
@@ -169,9 +169,9 @@ def parse_qstat(args=None):
             mem_efficiency = f"{(float(used_mem[:-2]) / float(allocated_mem[:-2]) * 100):.1f}%" if used_mem != 'N/A' and allocated_mem != 'N/A' else 'N/A'
             elapsed_seconds = time_to_seconds(used_time) if used_time != 'N/A' else 'N/A'
             allocated_seconds = time_to_seconds(allocated_time) if allocated_time != 'N/A' else 'N/A'
-            time_efficiency = f"{(elapsed_seconds / allocated_seconds * 100):.1f}%" if elapsed_seconds != 'N/A' and allocated_seconds != 'N/A' else 'N/A'
-            expected_cpu_seconds = (elapsed_seconds * allocated_cpus) if elapsed_seconds != 'N/A' and allocated_cpus != 'N/A' else 'N/A'
-            cpu_efficiency = f"{(used_cput_seconds / expected_cpu_seconds * 100):.1f}%" if expected_cpu_seconds != 'N/A' and elapsed_seconds != 'N/A' and allocated_cpus != 'N/A' else 'N/A'
+            time_efficiency = f"{(elapsed_seconds / allocated_seconds * 100):.1f}%" if elapsed_seconds not in [0, 'N/A'] and allocated_seconds != 'N/A' else 'N/A'
+            expected_cpu_seconds = (elapsed_seconds * allocated_cpus) if elapsed_seconds not in [0, 'N/A'] and allocated_cpus != 'N/A' else 'N/A'
+            cpu_efficiency = f"{(used_cput_seconds / expected_cpu_seconds * 100):.1f}%" if expected_cpu_seconds != 'N/A' and elapsed_seconds not in [0, 'N/A'] and allocated_cpus != 'N/A' else 'N/A'
 
             if status == "Q":
                 if not comment:
@@ -221,7 +221,6 @@ def parse_qstat(args=None):
         grep = getattr(args, 'grep', None) if args else None
         njobs  = getattr(args, 'njobs', None) if args else None
         jobs = filter_jobs(jobs, status=status, grep=grep, njobs=njobs)
-        
         return jobs
 
     except Exception as e:

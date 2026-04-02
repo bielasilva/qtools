@@ -19,9 +19,8 @@ def main(args):
 
     else:
         jobs = utils.parse_qstat(args)
-        jobs = utils.filter_jobs(jobs, status=args.status, grep=args.grep, job_id=args.job_id)
 
-        status_name = utils.status_decoder(args.status)[1] if args.status else 'Any'
+        status_name = utils.status_decoder(args.status) if args.status else 'Any'
         name_filter = args.grep if args.grep else 'Any'
         job_id_filter = args.job_id if args.job_id else 'Any'
 

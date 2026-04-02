@@ -4,10 +4,7 @@
 # Author: Gabriel Silva
 # Description: A better qstat parser that can handle PBS Pro outputs, and provides a more user-friendly interface for monitoring job statuses.
 
-import json
-import subprocess
-from datetime import datetime
-
+import subprocess, pydoc
 import utils
 
 def main(args):
@@ -35,6 +32,8 @@ def display_efficiency(jobs):
         total_fixed_width = job_id_width + queue_width + efficiency_width2 * 3 + mem_width + walltime_width + ncpus_width + exit_width + 10
         name_width = min(max_name_length + 2, window_width - total_fixed_width + 2)
         
+        lines_to_print = []
+
         display_header_top = f"{'Job':<{job_id_width}} {'':<{name_width}} {'':<{queue_width}} " \
                             f"{'Alloc':<{mem_width}} {'Eff':<{efficiency_width1}} " \
                             f"{'Alloc':<{ncpus_width}} {'Eff':<{efficiency_width1}} " \
@@ -48,16 +47,16 @@ def display_efficiency(jobs):
                             f"{'-'* ncpus_width} {'-'*efficiency_width1} " \
                             f"{'-'* walltime_width} {'-'*efficiency_width1} {'-'*exit_width}"
         
-        print(display_header_top)
-        print(display_header)
-        print(display_separator)
+        lines_to_print.append(display_header_top)
+        lines_to_print.append(display_header)
+        lines_to_print.append(display_separator)
         
         for job in jobs:
             display_line = f"{job['job_id']:<{job_id_width}} {job['name']:<{name_width}} {job['queue']:<{queue_width}} " \
                             f"{job['allocated_mem']:<{mem_width}} {utils.eff_color(job['mem_efficiency']):<{efficiency_width2}} " \
                             f"{job['allocated_cpus']:<{ncpus_width}} {utils.eff_color(job['cpu_efficiency']):<{efficiency_width2}} " \
                             f"{job['allocated_time']:<{walltime_width}} {utils.eff_color(job['time_efficiency']):<{efficiency_width2}} {job['exit_status']:<{exit_width}}"
-            print(display_line)
+            lines_to_print.append(display_line)
         
         mean_mem_efficiency = f"{(sum(float(job['mem_efficiency'].strip('%')) for job in jobs if job['mem_efficiency'] != 'N/A') / len(jobs)):.1f}%" \
                                     if any(job['mem_efficiency'] != 'N/A' for job in jobs) else 'N/A'
@@ -66,13 +65,20 @@ def display_efficiency(jobs):
         mean_time_efficiency = f"{(sum(float(job['time_efficiency'].strip('%')) for job in jobs if job['time_efficiency'] != 'N/A') / len(jobs)):.1f}%" \
                                     if any(job['time_efficiency'] != 'N/A' for job in jobs) else 'N/A'
         
-        print(f"{'':<{job_id_width + name_width + queue_width + 2}} " \
+        
+        mean_calcs = f"{'':<{job_id_width + name_width + queue_width + 2}} " \
                 f"{'Mean':<{mem_width}} {utils.eff_color(mean_mem_efficiency):<{efficiency_width2}} " \
                 f"{'':<{ncpus_width}} {utils.eff_color(mean_cpu_efficiency):<{efficiency_width2}} " \
-                f"{'':<{walltime_width}} {utils.eff_color(mean_time_efficiency):<{efficiency_width2}}")
+                f"{'':<{walltime_width}} {utils.eff_color(mean_time_efficiency):<{efficiency_width2}}"
         
-        print("Green for >= 80%, Yellow for 50-79%, Red for < 50")
-        print("Requesting more resources than necessary increases the job wait time.")
+        lines_to_print.append(mean_calcs)
+        lines_to_print.append("Green for >= 80%, Yellow for 50-79%, Red for < 50")
+        lines_to_print.append("Requesting more resources than necessary increases the job wait time.")
+        
+        if len(lines_to_print) > 50:
+            pydoc.pager("\n".join(lines_to_print))
+        else:
+            print("\n".join(lines_to_print))
 
     except ValueError:
         print("An error occurred while displaying queue information.")

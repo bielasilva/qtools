@@ -4,10 +4,8 @@
 # Author: Gabriel Silva
 # Description: A better qstat parser that can handle PBS Pro outputs, and provides a more user-friendly interface for monitoring job statuses.
 
-import json
-import subprocess
+import subprocess, time, pydoc
 from datetime import datetime, timedelta
-import time
 from os import system
 
 import utils
@@ -21,6 +19,7 @@ def main(args):
 
         if args.count:
             count_jobs(jobs)
+            exit(0)
         else:
             if args.permanent:
                 timer, timer_unit = format_timer(args.timer)
@@ -60,8 +59,6 @@ def display_jobs(jobs, minimal=False, sort_field="job_id", parseable=False):
     else:
         name_width = max_name_length + 2
 
-    divider_width = total_fixed_width + name_width
-
     try:
         lines_to_print = []
 
@@ -98,9 +95,13 @@ def display_jobs(jobs, minimal=False, sort_field="job_id", parseable=False):
                                f"{job['allocated_cpus']:<{cpu_width}} {job['allocated_mem']:<{mem_width}} "
                 if not minimal:
                     display_line += f"{job['create_time']:<{creation_width}} {job['message']:<{message_width}} {job['allocated_node']:<{node_width}}"
+                
                 lines_to_print.append(display_line)
 
-            print(header + "\n".join(lines_to_print))
+            if len(lines_to_print) > 50:  # If there are more than 50 lines, use a pager
+                pydoc.pager(header + "\n".join(lines_to_print))
+            else:
+                print(header + "\n".join(lines_to_print))
 
     except ValueError:
         print("Error: Terminal width is too small to display job information properly.")

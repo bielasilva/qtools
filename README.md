@@ -163,7 +163,7 @@ qtools jobs --permanent --timer 30s --duration 4h
 
 ```text
 -c, --count       Count the number of jobs in each status
--s, --status      Filter by status, for example Q or R
+-s, --status      Filter by status, for example Q or R. Also accepts queued, running, held, waiting, exiting, and begun
 -P, --permanent   Refresh repeatedly until the duration expires or Ctrl+C
 --timer           Refresh interval, such as 10s, 5m, or 2h
 --duration        Maximum runtime for permanent mode
@@ -244,7 +244,7 @@ Behavior:
 
 ```text
 -j, --job-id     Cancel a specific job by its PBS job ID
--s, --status     Cancel jobs by status, for example Q or R
+-s, --status     Cancel jobs by status, for example Q or R. Also accepts queued, running, held, waiting, exiting, and begun
 -g, --grep       Cancel jobs with a case-insensitive name match
 -n, --dry-run    Show which jobs would be cancelled without actually cancelling
 -f, --force      Skip confirmation prompts and cancel all matches immediately
@@ -294,6 +294,23 @@ qtools efficiency --njobs 20 --grep train
 -n, --njobs      Show only the most recent N finished jobs (default: 10)
 -g, --grep       Show jobs with a case-insensitive name match
 ```
+
+## Filtering and sorting
+
+The `jobs`, `efficiency` and `cancel` commands support filtering by job status and name, as well as sorting for the first two.
+
+Filtering by status accepts both single-letter PBS codes (Q, R, H, W, E, B) and their full names (queued, running, held, waiting, exiting, begun).
+
+It also accepts multiple statuses separated by commas, for example `--status Q,R` to show both queued and running jobs. In this case, they must be separated by commas. If quoted, you can also include spaces after the commas, for example `--status "Q, R"`.
+
+For now, `--grep` is a simple case-insensitive substring match anywhere in the job name. It does not support regular expressions or other advanced patterns.
+
+Sorting is supported for the `jobs` and `efficiency` in different fields according to the command.
+
+|             | job_id | name | user | status | queue | create_time | walltime | mem_efficiency | time_efficiency | cpu_efficiency |
+|:-----------:|:------:|:----:|:----:|:------:|:-----:|:-----------:|:--------:|:--------------:|:---------------:|:--------------:|
+| `jobs`      | ✓      | ✓    | ✓    | ✓      | ✓     | ✓           | ✓        |                |                 |                |
+| `efficiency`| ✓      | ✓    | ✓    |        |       |             |          | ✓              | ✓               | ✓              |
 
 ## Notes and limitations
 

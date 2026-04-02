@@ -39,7 +39,7 @@ def main():
     parser_jobs.add_argument("--minimal", help="Show a minimal output without creation data and node information", action="store_true", default=False)
     parser_jobs.add_argument("--grep", help="Search for jobs containing a specific string. This is case-insensitive.", type=str, default=None)
     parser_jobs.add_argument("--parse", help="Makes output parseable", action="store_true", default=False)
-    parser_jobs.add_argument("--sort", help="Sort jobs by a specific field (e.g., job_id, job_name, user, status, queue, create_time, walltime)", type=str, default="job_id")
+    parser_jobs.add_argument("--sort", help="Sort jobs by a specific field (e.g., job_id, name, user, status, queue, create_time, walltime)", type=str, default="job_id")
     parser_jobs.add_argument("-h", "--help", action="store_true", help="Show this help message and exit")
 
     parser_cancel = subparsers.add_parser("cancel", aliases=["c"], add_help=False)
