@@ -6,7 +6,6 @@
 
 import subprocess
 import utils
-from modules.jobs import parse_qstat
 
 
 def main(args):
@@ -19,7 +18,7 @@ def main(args):
         exit(1)
 
     else:
-        jobs = parse_qstat()
+        jobs = utils.parse_qstat(args)
         jobs = utils.filter_jobs(jobs, status=args.status, grep=args.grep, job_id=args.job_id)
 
         status_name = utils.status_decoder(args.status)[1] if args.status else 'Any'
@@ -30,13 +29,6 @@ def main(args):
             f"Found {len(jobs)} job(s) matching the criteria. "
             f"Job ID filter: '{job_id_filter}', Status filter: {status_name}, Name filter: '{name_filter}'."
         )
-
-        # for job in jobs:
-        #     job_id = job["job_id"]
-        #     job_name = job["name"]
-        #     status = job["status"]
-        #     queue = job["queue"]
-        #     print(f"- {job_id} | {job_name} | {status} | {queue}")
 
         dry_run_cancel(jobs) if args.dry_run else confirm_and_cancel(jobs, args.force)
 

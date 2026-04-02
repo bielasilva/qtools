@@ -4,17 +4,24 @@
 # Author: Gabriel Silva
 # Description: Common utility functions for better_qstat.
 
+import json
+import subprocess
+from datetime import datetime
+
+from modules.jobs import queued_job_message
 
 # Filter jobs based on status and grep string if provided
-def filter_jobs(jobs, status=None, grep=None, job_id=None):
-    status_code, status_name = status_decoder(status) if status else (None, None)
-    jobs = [job for job in jobs if job["status"] == status_code] if status_code else jobs
+def filter_jobs(jobs, status=None, grep=None, job_id=None, njobs=None):
+    status_codes = status_decoder(status) if status else None
+    jobs = [job for job in jobs if job["status"] in status_codes] if status_codes else jobs
 
     search_string = grep.lower() if grep else None
     jobs = [job for job in jobs if search_string in job["name"].lower()] if search_string else jobs
 
     normalized_job_id = job_id.split('.')[0] if job_id else None
     jobs = [job for job in jobs if job["job_id"] == normalized_job_id] if normalized_job_id else jobs
+    
+    jobs = jobs[-njobs:] if njobs else jobs
     
     if not jobs:
             print("No jobs found matching the specified criteria.")
@@ -86,20 +93,30 @@ def eff_color(efficiency):
         return f"{Colors.CYAN(ValueError)}"
 
 def status_decoder(status_code):
-    if status_code in ("Q", "q", "queued", "Queued", "QUEUED"):
-        return "Q", "Queued"
-    elif status_code in ("R", "r", "running", "Running", "RUNNING"):
-        return "R", "Running"
-    elif status_code in ("H", "h", "held", "Held", "HELD"):
-        return "H", "Held"
-    elif status_code in ("W", "w", "waiting", "Waiting", "WAITING"):
-        return "W", "Waiting"
-    elif status_code in ("E", "e", "exiting", "Exiting", "EXITING"):
-        return "E", "Exiting"
-    elif status_code in ("B", "b", "begun", "Begun", "BEGUN"):
-        return "B", "Begun"
-    else:
-        raise ValueError("An error occurred: invalid value provided.")
+    status_codes = status_code.split(',')
+
+    decoded_statuses = []
+    for code in status_codes:
+        code = code.strip()
+        if  "all" in code:
+            decoded_statuses.extend(["Q", "R", "H", "W", "E", "B", "F"])
+        elif code in ("Q", "q", "queued", "Queued", "QUEUED"):
+            decoded_statuses.append("Q")
+        elif code in ("R", "r", "running", "Running", "RUNNING"):
+            decoded_statuses.append("R")
+        elif code in ("H", "h", "held", "Held", "HELD"):
+            decoded_statuses.append("H")
+        elif code in ("W", "w", "waiting", "Waiting", "WAITING"):
+            decoded_statuses.append("W")
+        elif code in ("E", "e", "exiting", "Exiting", "EXITING"):
+            decoded_statuses.append("E")
+        elif code in ("B", "b", "begun", "Begun", "BEGUN"):
+            decoded_statuses.append("B")
+        elif code in ("F", "f", "finished", "Finished", "FINISHED", "Failed", "failed", "FAILED"):
+            decoded_statuses.append("F")
+        else:
+            raise ValueError(f"An error occurred: invalid status value provided: {code}")
+    return decoded_statuses
 
 def exit_code_decoder(exit_code):
     if exit_code == 0:
@@ -115,3 +132,97 @@ def exit_code_decoder(exit_code):
     else:
         return f"Err code {exit_code}"
 
+def parse_qstat(args=None):
+    try:
+        result = subprocess.run(['qstat', '-f', '-F', 'json', '-x'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        if result.returncode != 0:
+            print("Error running qstat:", result.stderr)
+            exit(1)
+
+        result_json = json.loads(result.stdout)
+
+        jobs = []
+
+        for jobId, jobInfo in result_json['Jobs'].items():
+            job_id = jobId.split('.')[0]
+            name = jobInfo['Job_Name']
+            user = jobInfo['Job_Owner']
+            status = jobInfo['job_state']
+            queue = jobInfo['queue']
+            comment = jobInfo.get('comment', '')
+            create_time = datetime.strptime(jobInfo['ctime'], '%a %b %d %H:%M:%S %Y').strftime('%Y-%m-%d %H:%M:%S')
+            walltime = jobInfo.get('resources_used', {}).get('walltime', 'N/A')
+            allocated_time = jobInfo.get('Resource_List', {}).get('walltime', 'N/A')
+            allocated_cpus = jobInfo.get('Resource_List', {}).get('ncpus', 'N/A')
+            allocated_mem = jobInfo.get('Resource_List', {}).get('mem', 'N/A')
+            allocated_node = jobInfo.get('exec_vnode', {}).split(':')[0][1:] if 'exec_vnode' in jobInfo else 'N/A'
+            used_cput = jobInfo.get('resources_used', {}).get('cput', 'N/A')
+            used_mem = jobInfo.get('resources_used', {}).get('mem', 'N/A')
+            used_ncpus = jobInfo.get('resources_used', {}).get('ncpus', 'N/A')
+            used_ngpus = jobInfo.get('resources_used', {}).get('ngpus', 'N/A')
+            used_vmem = jobInfo.get('resources_used', {}).get('vmem', 'N/A')
+            used_time = jobInfo.get('resources_used', {}).get('walltime', 'N/A')
+            exit_status = jobInfo.get('Exit_status', 'N/A')
+            
+            used_cput_seconds = time_to_seconds(used_cput) if used_cput != 'N/A' else 'N/A'
+            mem_efficiency = f"{(float(used_mem[:-2]) / float(allocated_mem[:-2]) * 100):.1f}%" if used_mem != 'N/A' and allocated_mem != 'N/A' else 'N/A'
+            elapsed_seconds = time_to_seconds(used_time) if used_time != 'N/A' else 'N/A'
+            allocated_seconds = time_to_seconds(allocated_time) if allocated_time != 'N/A' else 'N/A'
+            time_efficiency = f"{(elapsed_seconds / allocated_seconds * 100):.1f}%" if elapsed_seconds != 'N/A' and allocated_seconds != 'N/A' else 'N/A'
+            expected_cpu_seconds = (elapsed_seconds * allocated_cpus) if elapsed_seconds != 'N/A' and allocated_cpus != 'N/A' else 'N/A'
+            cpu_efficiency = f"{(used_cput_seconds / expected_cpu_seconds * 100):.1f}%" if expected_cpu_seconds != 'N/A' and elapsed_seconds != 'N/A' and allocated_cpus != 'N/A' else 'N/A'
+
+            if status == "Q":
+                if not comment:
+                    message = "Queued"
+                else:
+                    parts = comment.split(":")
+                    if len(parts) >= 3:
+                        message = f"No {parts[2].strip()}"
+                    else:
+                        message = comment.strip()
+            elif status == "R":
+                message = "Running"
+            elif exit_code_decoder:
+                message = exit_code_decoder(exit_status)
+            else:
+                message = "N/A"
+
+            jobs.append({
+                "job_id": job_id,
+                "name": name,
+                "user": user,
+                "status": status,
+                "queue": queue,
+                "message": message,
+                "create_time": create_time,
+                "walltime": walltime,
+                "allocated_time": allocated_time,
+                "allocated_cpus": allocated_cpus,
+                "allocated_mem": allocated_mem,
+                "allocated_node": allocated_node,
+                "used_cput": used_cput,
+                "used_mem": used_mem,
+                "used_ncpus": used_ncpus,
+                "used_ngpus": used_ngpus,
+                "used_vmem": used_vmem,
+                "used_time": used_time,
+                "mem_efficiency": mem_efficiency,
+                "cpu_efficiency": cpu_efficiency,
+                "time_efficiency": time_efficiency,
+                "allocated_time": allocated_time,
+                "allocated_cpus": allocated_cpus,
+                "allocated_mem": kb_to_gb(allocated_mem),
+                "exit_status": exit_code_decoder(exit_status)
+            })
+
+        status = getattr(args, 'status', None) if args else None
+        grep = getattr(args, 'grep', None) if args else None
+        njobs  = getattr(args, 'njobs', None) if args else None
+        jobs = filter_jobs(jobs, status=status, grep=grep, njobs=njobs)
+        
+        return jobs
+
+    except Exception as e:
+        print("An error occurred while parsing qstat:", str(e))

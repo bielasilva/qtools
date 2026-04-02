@@ -17,7 +17,7 @@ def main(args):
         from modules import help
         help.HelpMessage.jobs()
     else:
-        jobs = parse_qstat(args)
+        jobs = utils.parse_qstat(args)
 
         if args.count:
             count_jobs(jobs)
@@ -29,7 +29,7 @@ def main(args):
                 try:
                     while datetime.now() < max_time:
                         system("clear||cls")
-                        display_jobs(parse_qstat(args), args.minimal, args.sort, args.parse)
+                        display_jobs(utils.parse_qstat(args), args.minimal, args.sort, args.parse)
                         print(f"Updating every {args.timer[:-1]} {timer_unit} ... Program will stop at {max_time.strftime('%H:%M %b %d')} or press Ctrl+C.")
                         time.sleep(timer)
                     else:
@@ -40,78 +40,20 @@ def main(args):
                 display_jobs(jobs, args.minimal, args.sort, args.parse)
 
 
-def parse_qstat(args=None):
-    try:
-        result = subprocess.run(['qstat', '-f', '-F', 'json'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-
-        if result.returncode != 0:
-            print("Error running qstat:", result.stderr)
-            exit(1)
-
-        result_json = json.loads(result.stdout)
-
-        jobs = []
-
-        for jobId, jobInfo in result_json['Jobs'].items():
-            job_id = jobId.split('.')[0]
-            name = jobInfo['Job_Name']
-            user = jobInfo['Job_Owner']
-            status = jobInfo['job_state']
-            queue = jobInfo['queue']
-            comment = jobInfo.get('comment', '')
-            create_time = datetime.strptime(jobInfo['ctime'], '%a %b %d %H:%M:%S %Y').strftime('%Y-%m-%d %H:%M:%S')
-            walltime = jobInfo.get('resources_used', {}).get('walltime', 'N/A')
-            allocated_time = jobInfo.get('Resource_List', {}).get('walltime', 'N/A')
-            allocated_cpus = jobInfo.get('Resource_List', {}).get('ncpus', 'N/A')
-            allocated_ram = utils.kb_to_gb(jobInfo.get('Resource_List', {}).get('mem', 'N/A'))
-            allocated_node = jobInfo.get('exec_vnode', {}).split(':')[0][1:] if 'exec_vnode' in jobInfo else 'N/A'
-
-            if status == "Q":
-                message = queued_job_message(comment)
-            elif status == "R":
-                message = "Running"
-            else:
-                message = "N/A"
-
-            jobs.append({
-                "job_id": job_id,
-                "name": name,
-                "user": user,
-                "status": status,
-                "queue": queue,
-                "message": message,
-                "create_time": create_time,
-                "walltime": walltime,
-                "allocated_time": allocated_time,
-                "allocated_cpus": allocated_cpus,
-                "allocated_ram": allocated_ram,
-                "allocated_node": allocated_node,
-            })
-
-        status = getattr(args, 'status', None) if args else None
-        grep = getattr(args, 'grep', None) if args else None
-        jobs = utils.filter_jobs(jobs, status=status, grep=grep)
-        return jobs
-
-    except Exception as e:
-        print("An error occurred while parsing qstat:", str(e))
-
-
 def display_jobs(jobs, minimal=False, sort_field="job_id", parseable=False):
     window_width = int(subprocess.getoutput('tput cols'))
     jobid_width = 6
     queue_width = 10
-    run_time_width = 10
-    alloctime_width = 12
+    time_width = 10
     cpu_width = 5
-    ram_width = 6
+    mem_width = 6
     state_width = 3
     creation_width = 20 if not minimal else 0
     node_width = 10 if not minimal else 0
     message_width = 10 if not minimal else 0
     max_name_length = max(len(job["name"]) for job in jobs)
 
-    total_fixed_width = jobid_width + queue_width + state_width + creation_width + run_time_width + message_width + alloctime_width + cpu_width + ram_width + node_width + 10
+    total_fixed_width = jobid_width + queue_width + state_width + creation_width + (time_width * 2) + message_width + cpu_width + mem_width + node_width + 10
 
     if total_fixed_width + max_name_length > window_width:
         name_width = window_width - total_fixed_width
@@ -123,15 +65,21 @@ def display_jobs(jobs, minimal=False, sort_field="job_id", parseable=False):
     try:
         lines_to_print = []
 
-        display_header = f"{'ID':<{jobid_width}} {'Job Name':<{name_width}} {'St':^{state_width}} " \
-            f"{'Queue':^{queue_width}} {'Run Time':>{run_time_width}} {'Allocated':>{alloctime_width}} " \
-            f"{'CPUs':^{cpu_width}} {'RAM':^{ram_width}} "
-
+        display_header_top = f"{'Job':<{jobid_width}} {'Job':<{name_width}} {'':<{state_width}} " \
+                            f"{'':<{queue_width}} {'Run':<{time_width}} {'Alloc':<{time_width}} " \
+                            f"{'Alloc':<{cpu_width}} {'Alloc':<{mem_width}}"
+        display_header = f"{'ID':<{jobid_width}} {'Name':<{name_width}} {'St':<{state_width}} " \
+                            f"{'Queue':<{queue_width}} {'Time':<{time_width}} {'Time':<{time_width}} " \
+                            f"{'CPUs':<{cpu_width}} {'MEM':<{mem_width}}"
+        display_separator = f"{'-'* jobid_width} {'-'*name_width} {'-'*state_width} " \
+                            f"{'-'* queue_width} {'-'*time_width} {'-'*time_width} " \
+                            f"{'-'* cpu_width} {'-'*mem_width}"
+        
         if not minimal:
-            display_header += f"{'Created':<{creation_width}} {'Message':<{message_width}} {'Node':<{node_width}}"
-            divider_width + 2
-
-        header = display_header + "\n" + ("-" * divider_width) + "\n"
+            display_header += f" {'Created':<{creation_width}} {'Message':<{message_width}} {'Node':<{node_width}}"
+            display_separator += f" {'-'* creation_width} {'-'*message_width} {'-'*node_width}"
+        
+        header = display_header_top + "\n" + display_header + "\n" + display_separator + "\n"
 
         jobs = sorted(jobs, key=lambda x: x[sort_field])
 
@@ -139,15 +87,15 @@ def display_jobs(jobs, minimal=False, sort_field="job_id", parseable=False):
             for job in jobs:
                 display_line = f"{job['job_id']}\t{job['name']}\t{job['status']}\t{job['queue']}\t" \
                     f"{job['walltime']}\t{job['allocated_time']}\t{job['allocated_cpus']}\t" \
-                    f"{job['allocated_ram']}\t{job['create_time']}\t{job['message']}\t{job['allocated_node']}"
+                    f"{job['allocated_mem']}\t{job['create_time']}\t{job['message']}\t{job['allocated_node']}"
                 lines_to_print.append(display_line)
             print("\n".join(lines_to_print))
         else:
             for job in jobs:
                 display_line = f"{job['job_id']:<{jobid_width}} {job['name'][:name_width]:<{name_width}} " \
-                               f"{job['status']:^{state_width}} {job['queue']:^{queue_width}} " \
-                               f"{job['walltime']:>{run_time_width}} {job['allocated_time']:>{alloctime_width}} " \
-                               f"{job['allocated_cpus']:^{cpu_width}} {job['allocated_ram']:^{ram_width}} "
+                               f"{job['status']:<{state_width}} {job['queue']:<{queue_width}} " \
+                               f"{job['walltime']:<{time_width}} {job['allocated_time']:<{time_width}} " \
+                               f"{job['allocated_cpus']:<{cpu_width}} {job['allocated_mem']:<{mem_width}} "
                 if not minimal:
                     display_line += f"{job['create_time']:<{creation_width}} {job['message']:<{message_width}} {job['allocated_node']:<{node_width}}"
                 lines_to_print.append(display_line)
